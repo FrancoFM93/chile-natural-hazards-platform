@@ -1,6 +1,7 @@
 """Provider-specific mappings. Never infer a missing scale or reverse depth signs."""
 
 from datetime import datetime, timedelta, timezone
+import json
 import math
 
 from .query import parse_datetime, utc_text
@@ -70,7 +71,12 @@ def flatten(value, prefix: str = "") -> dict:
     result = {prefix: value} if prefix else {}
     if isinstance(value, dict):
         for key, item in value.items():
-            result.update(flatten(item, f"{prefix}.{key}" if prefix else key))
+            # Quote literal keys that could impersonate a path or the root marker.
+            if not key or key == "$" or any(char in key for char in ".[]"):
+                path = f"{prefix}[{json.dumps(key)}]"
+            else:
+                path = f"{prefix}.{key}" if prefix else key
+            result.update(flatten(item, path))
     elif isinstance(value, list):
         for index, item in enumerate(value):
             result.update(flatten(item, f"{prefix}[{index}]"))

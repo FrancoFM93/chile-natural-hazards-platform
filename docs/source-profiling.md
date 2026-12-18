@@ -174,8 +174,11 @@ Findings to review before the canonical model or matching work:
 This tool loads one response per provider into memory and profiles all observed
 paths. It is intended for small samples. It does not assess identifier stability,
 deduplicate revisions, verify property-coordinate agreement, or model uncertainty.
-Source dot-path statistics assume normal provider field names, without literal
-dots/brackets in keys. Raw files remain the authority for exact source structure.
+Source paths use dots for nested fields and numeric indexes for arrays. The
+root marker is `$`. Empty keys, literal `$` keys and keys containing dots or
+brackets use a JSON string in brackets. For example, `["properties.mag"]`
+identifies a top-level key, while only `properties.mag` supplies the nested
+magnitude. Both remain visible in source statistics.
 
 ## Official references
 
