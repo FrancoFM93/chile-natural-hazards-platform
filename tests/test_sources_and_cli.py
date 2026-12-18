@@ -123,3 +123,28 @@ def test_offline_mode_cannot_make_partial_live_requests():
     with pytest.raises(SystemExit) as exc:
         main(BASE_ARGS + ["--usgs-fixture", str(FIXTURES / "usgs.json")])
     assert exc.value.code == 2
+
+
+def test_repeated_ids_are_reported_per_provider_without_dropping_rows(tmp_path, features):
+    # EMSC unid is the provider key, even when top-level IDs differ.
+    shared = features["usgs"][0]["id"]
+    for row in features["emsc"]:
+        row["properties"]["unid"] = shared
+    fixture = tmp_path / "emsc.json"
+    fixture.write_text(json.dumps({"type": "FeatureCollection", "features": features["emsc"]}))
+    output = tmp_path / "run"
+    args = BASE_ARGS + [
+        "--usgs-fixture", str(FIXTURES / "usgs.json"),
+        "--emsc-fixture", str(fixture), "--output", str(output),
+    ]
+
+    assert main(args) == 0
+    providers = json.loads((output / "profile.json").read_bytes())["providers"]
+    assert providers["usgs"]["event_ids"]["repeated_ids"] == []
+    assert providers["emsc"]["event_ids"]["repeated_ids"] == [
+        {"provider_event_id": shared, "source_indexes": [0, 1]}
+    ]
+    rows = json.loads((output / "emsc.normalized.json").read_bytes())
+    assert [row["provider_event_id"] for row in rows] == [shared, shared]
+    report = (output / "report.md").read_text(encoding="utf-8")
+    assert f"ID {shared} appears at source indexes 0, 1" in report

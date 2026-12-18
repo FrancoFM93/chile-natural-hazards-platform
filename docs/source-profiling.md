@@ -73,6 +73,20 @@ and a zero-based `source_index`. That index refers to `features[index]` in the
 raw file; issues use the same index. This keeps original values distinct from
 normalized values even when an event ID is malformed or missing.
 
+## Checking provider event IDs
+
+Each successful provider summary in `profile.json` includes `event_ids`.
+`valid_rows` counts rows with a valid ID even when other fields fail validation.
+`distinct_ids` counts exact strings, preserving case and whitespace.
+`repeated_ids` lists each repeated ID once with all its zero-based
+`source_indexes` in input order. Missing, blank and malformed IDs are excluded
+from these counts and reported as validation errors.
+
+For example, IDs `A, B, A, A` yield four valid rows, two distinct IDs and one
+repeated ID with indexes `[0, 2, 3]`. Inspect those raw features for revisions
+before choosing a deduplication rule. Counts are scoped to a single provider
+response. Repetition alone does not change severity, exit status or row count.
+
 ## Normalization rules for review
 
 | Normalized field | USGS source | EMSC source |

@@ -4,7 +4,9 @@ Cloud-native data platform for monitoring and analyzing natural hazards affectin
 The current milestone is **Data Source Discovery**. The local earthquake source
 profiler explores USGS and EMSC responses without requiring any cloud services.
 It preserves source payloads, normalizes exploratory records, and reports schema
-and quality differences. It does not implement the platform's ingestion pipeline.
+and quality differences. It flags repeated IDs within each provider response
+and links them to the original feature indexes for review.
+It does not implement the platform's ingestion pipeline.
 
 ## Install and test
 

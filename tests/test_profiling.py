@@ -97,3 +97,25 @@ def test_literal_key_cannot_supply_missing_required_timestamp(features, query):
     assert summary["records_with_errors"] == 1
     assert summary["source_fields"]["properties.time"]["absent"] == 1
     assert summary["source_fields"]['[""].id']["types"] == {"string": 1}
+
+
+def test_id_profile_keeps_exact_spelling_and_excludes_invalid_ids(features, query):
+    ids = ["A", "a", "A", " A", None, " ", 5, "a", "A"]
+    rows = [dict(features["usgs"][0], id=value) for value in ids]
+    records, summary = profile("usgs", rows, query)
+
+    assert [row["source_index"] for row in records] == list(range(len(ids)))
+    assert summary["records_with_errors"] == 3
+    assert summary["event_ids"] == {
+        "valid_rows": 6,
+        "distinct_ids": 3,
+        "repeated_ids": [
+            {"provider_event_id": "A", "source_indexes": [0, 2, 8]},
+            {"provider_event_id": "a", "source_indexes": [1, 7]},
+        ],
+    }
+
+
+def test_empty_id_profile(query):
+    _, summary = profile("usgs", [], query)
+    assert summary["event_ids"] == {"valid_rows": 0, "distinct_ids": 0, "repeated_ids": []}
