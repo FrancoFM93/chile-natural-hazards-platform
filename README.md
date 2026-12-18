@@ -4,7 +4,9 @@ Cloud-native data platform for monitoring and analyzing natural hazards affectin
 The current milestone is **Data Source Discovery**. The local earthquake source
 profiler explores USGS and EMSC responses without requiring any cloud services.
 It preserves source payloads, normalizes exploratory records, and reports schema
-and quality differences. It does not implement the platform's ingestion pipeline.
+and quality differences. It flags repeated IDs within each provider response
+and links them to the original feature indexes for review.
+It does not implement the platform's ingestion pipeline.
 
 ## Install and test
 
@@ -19,6 +21,11 @@ python -m venv .venv
 On Linux/macOS, use `.venv/bin/python` in place of
 `.\.venv\Scripts\python.exe`. For running without tests, install
 `requirements.txt` instead.
+
+[GitHub Actions](.github/workflows/tests.yml) runs the offline suite on Python
+3.11 through 3.14 for pull requests targeting `main` and pushes to `main`.
+Tests use synthetic fixtures and mocked HTTP responses. They require no API
+keys, Azure subscription or Fabric workspace.
 
 ## Run offline
 

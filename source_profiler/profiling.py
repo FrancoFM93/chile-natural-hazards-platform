@@ -1,6 +1,6 @@
 """Small, transparent schema and quality summaries over every returned record."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 
 from .normalize import SOURCE_FIELDS, flatten, normalize
 from .query import Query, parse_datetime
@@ -42,6 +42,23 @@ def field_stats(rows: list[dict], expected=()) -> dict:
     return result
 
 
+def profile_event_ids(records: list[dict]) -> dict:
+    """Group exact, valid IDs within one response without choosing a revision."""
+    indexes = defaultdict(list)
+    for row in records:
+        event_id = row["provider_event_id"]
+        if event_id is not None:
+            indexes[event_id].append(row["source_index"])
+    return {
+        "valid_rows": sum(map(len, indexes.values())),
+        "distinct_ids": len(indexes),
+        "repeated_ids": [
+            {"provider_event_id": event_id, "source_indexes": positions}
+            for event_id, positions in indexes.items() if len(positions) > 1
+        ],
+    }
+
+
 def check_boundaries(record: dict, query: Query) -> tuple[list[str], list[str]]:
     violations, unchecked = [], []
     checks = {
@@ -81,6 +98,7 @@ def profile(provider: str, features: list, query: Query) -> tuple[list[dict], di
     result = {
         "status": "profiled",
         "event_count": len(features),
+        "event_ids": profile_event_ids(records),
         "records_with_errors": len(error_rows),
         "records_with_warnings": len(warning_rows),
         "source_fields": field_stats(source_rows, SOURCE_FIELDS[provider].values()),
@@ -125,6 +143,17 @@ def render_report(query: Query, providers: dict) -> str:
             continue
         if summary["possible_limit_reached"]:
             lines.extend(["", "**Result limit reached: this sample may be truncated. Use a smaller query.**"])
+        ids = summary["event_ids"]
+        lines.extend([
+            "", "### Provider event IDs", "",
+            f"{ids['valid_rows']} rows with a valid ID, {ids['distinct_ids']} distinct IDs, "
+            f"{len(ids['repeated_ids'])} repeated IDs.",
+        ])
+        if ids["repeated_ids"]:
+            lines.extend(["", "Repeated IDs may represent revisions. All rows are retained.", ""])
+            for group in ids["repeated_ids"]:
+                positions = ", ".join(map(str, group["source_indexes"]))
+                lines.append(f"- ID {cell(group['provider_event_id'])} appears at source indexes {positions}.")
         for title, key in (("Source fields", "source_fields"), ("Normalized fields", "normalized_fields")):
             lines.extend([
                 "", f"### {title}", "",

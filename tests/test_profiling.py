@@ -63,3 +63,59 @@ def test_report_contains_findings(features, query):
 def test_invalid_query_configuration(query, changes):
     with pytest.raises(ValueError):
         replace(query, **changes)
+
+
+@pytest.mark.parametrize("provider", ["usgs", "emsc"])
+@pytest.mark.parametrize("literal_first", [True, False])
+def test_literal_keys_do_not_shadow_nested_fields(features, query, provider, literal_first):
+    feature = features[provider][0]
+    literal = {"properties.mag": 9, "geometry.coordinates[0]": 0, "$": "label"}
+    row = literal | feature if literal_first else feature | literal
+    row["geometry"]["coordinates[1]"] = 0
+
+    records, summary = profile(provider, [row], query)
+
+    assert records[0]["magnitude"] == feature["properties"]["mag"]
+    assert records[0]["longitude"] == feature["geometry"]["coordinates"][0]
+    assert records[0]["latitude"] == feature["geometry"]["coordinates"][1]
+    fields = summary["source_fields"]
+    assert fields["$"]["types"] == {"object": 1}
+    assert fields['["$"]']["types"] == {"string": 1}
+    assert fields['["properties.mag"]']["types"] == {"integer": 1}
+    assert fields['geometry["coordinates[1]"]']["types"] == {"integer": 1}
+
+
+def test_literal_key_cannot_supply_missing_required_timestamp(features, query):
+    feature = features["usgs"][0]
+    feature["properties.time"] = feature["properties"].pop("time")
+    feature[""] = {"id": "unrelated"}
+
+    records, summary = profile("usgs", [feature], query)
+
+    assert records[0]["occurred_at_utc"] is None
+    assert records[0]["provider_event_id"] == feature["id"]
+    assert summary["records_with_errors"] == 1
+    assert summary["source_fields"]["properties.time"]["absent"] == 1
+    assert summary["source_fields"]['[""].id']["types"] == {"string": 1}
+
+
+def test_id_profile_keeps_exact_spelling_and_excludes_invalid_ids(features, query):
+    ids = ["A", "a", "A", " A", None, " ", 5, "a", "A"]
+    rows = [dict(features["usgs"][0], id=value) for value in ids]
+    records, summary = profile("usgs", rows, query)
+
+    assert [row["source_index"] for row in records] == list(range(len(ids)))
+    assert summary["records_with_errors"] == 3
+    assert summary["event_ids"] == {
+        "valid_rows": 6,
+        "distinct_ids": 3,
+        "repeated_ids": [
+            {"provider_event_id": "A", "source_indexes": [0, 2, 8]},
+            {"provider_event_id": "a", "source_indexes": [1, 7]},
+        ],
+    }
+
+
+def test_empty_id_profile(query):
+    _, summary = profile("usgs", [], query)
+    assert summary["event_ids"] == {"valid_rows": 0, "distinct_ids": 0, "repeated_ids": []}
