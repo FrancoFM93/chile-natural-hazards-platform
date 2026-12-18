@@ -22,6 +22,11 @@ On Linux/macOS, use `.venv/bin/python` in place of
 `.\.venv\Scripts\python.exe`. For running without tests, install
 `requirements.txt` instead.
 
+[GitHub Actions](.github/workflows/tests.yml) runs the offline suite on Python
+3.11 through 3.14 for pull requests targeting `main` and pushes to `main`.
+Tests use synthetic fixtures and mocked HTTP responses. They require no API
+keys, Azure subscription or Fabric workspace.
+
 ## Run offline
 
 This example uses synthetic fixtures, including missing fields, malformed values,
